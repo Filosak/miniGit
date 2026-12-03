@@ -1,0 +1,63 @@
+# imports
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from pathlib import Path
+from minigit.constants import MINIGIT_DIR
+from minigit.objects import hash_bytes
+
+# dataclasses
+@dataclass
+class Status:
+    modified: list[str]
+    new: list[str]
+    deleted: list[str]
+
+
+# logic
+
+# 
+# input: {"file1.txt": "hash1"}, {"file1.txt": "hash2"}
+# output: Status(modified=["file1.txt"], new=[], deleted=[]), get_working_status()
+# 
+def compare_working_stored(committed: dict[str, str], working: dict[str, str]) -> Status:
+    """ Compares the commited files and the working files and returns a Status object """
+    return Status(
+        modified=sorted(p for p in committed.keys() & working.keys() if committed[p] != working[p]), # Checks for files that are in committed and working snapshots but have different hashes.
+        new=sorted(working.keys() - committed.keys()), # If there are no keys for a file in the committed snapshot but there are keys for it in the working snapshot its new.
+        deleted=sorted(committed.keys() - working.keys()), # vice versa
+    )
+
+
+# 
+# input : Path("path/to/dir")
+# output: Iterator[Path] of all files under the directory except the .minigit directory
+# 
+def iter_working_files(root: Path) -> Iterator[Path]:
+    """ Yeild all files under root except the .minigit directory """
+    for path in sorted(root.iterdir()):
+        if path.name == MINIGIT_DIR:
+            continue
+        if path.is_dir():
+            yield from iter_working_files(path)
+        elif path.is_file():
+            yield path
+
+
+# 
+# input : Path("path/to/dir")
+# output: dict[str, str] of all files under the directory and their hashes
+# 
+def get_working_status(path: Path) -> dict[str, str]:
+    """ Returns a dictionary of the files in the working directory and their hashes """
+    final = {}
+
+    for path in iter_working_files(path):
+        final[path.relative_to(path).as_posix()] = hash_bytes(path.read_bytes())
+
+    return final
+
+
+def get_stored_status() -> dict[str, str]:
+    """ Returns a dictionary of the files in the stored directory and their hashes """
+    return
