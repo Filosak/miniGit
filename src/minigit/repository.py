@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from minigit.commit import Commit
 from minigit.constants import (
     COMMITS_DIR,
     DEFAULT_BRANCH,
@@ -12,7 +13,11 @@ from minigit.constants import (
     OBJECTS_DIR,
     REFS_DIR,
 )
-from minigit.exceptions import NotARepositoryError, RepositoryExistsError
+from minigit.exceptions import (
+    NothingToCommitError,
+    NotARepositoryError,
+    RepositoryExistsError,
+)
 
 #check if the repository already exists, if not, it creates the necessary directories and files for a new repository
 def init_repo(path: Path) -> Path:
@@ -42,3 +47,45 @@ def find_repo_root(start: Path) -> Path:
         if (directory / MINIGIT_DIR).is_dir():
             return directory
     raise NotARepositoryError(f"Not a MiniGit repository: {start}")
+
+
+def save_commit(commit: Commit) -> None:
+    """Persist a commit in the repository's commits directory."""
+    minigit_dir = find_repo_root(Path.cwd()) / MINIGIT_DIR
+    commit_path = minigit_dir / COMMITS_DIR / f"{commit.id}.json"
+    commit_path.write_text(
+        json.dumps(commit.to_dict(), sort_keys=True, indent=2), encoding="utf-8"
+    )
+
+
+def create_commit(message: str) -> Commit:
+    """Create and persist a commit from the staged index."""
+    repo_root = find_repo_root(Path.cwd())
+    minigit_dir = repo_root / MINIGIT_DIR
+    head = (minigit_dir / HEAD_FILE).read_text(encoding="utf-8").strip()
+    if not head.startswith(f"ref: {REFS_DIR}/"):
+        raise ValueError(f"Invalid HEAD reference: {head}")
+
+    ref_path = (minigit_dir / head.removeprefix("ref: ")).resolve()
+    refs_dir = (minigit_dir / REFS_DIR).resolve()
+    if not ref_path.is_relative_to(refs_dir):
+        raise ValueError(f"HEAD reference is outside {REFS_DIR}/: {head}")
+
+    index_path = minigit_dir / INDEX_FILE
+    files = json.loads(index_path.read_text(encoding="utf-8"))
+    if not isinstance(files, dict) or not all(
+        isinstance(path, str) and isinstance(obj_hash, str)
+        for path, obj_hash in files.items()
+    ):
+        raise ValueError("The staging index must map file paths to object hashes")
+    if not files:
+        raise NothingToCommitError("There are no staged files to commit")
+    if not message.strip():
+        raise ValueError("Commit message cannot be empty")
+
+    parent_id = ref_path.read_text(encoding="utf-8").strip() or None
+    commit = Commit.create(message, parent_id, files)
+    save_commit(commit)
+    ref_path.write_text(commit.id, encoding="utf-8")
+    index_path.write_text("{}", encoding="utf-8")
+    return commit

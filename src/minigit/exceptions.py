@@ -13,6 +13,10 @@ class RepositoryExistsError(MiniGitError):
     """Raised when init is run in an existing repository."""
 
 
+class NothingToCommitError(MiniGitError):
+    """Raised when a commit is requested with no staged files."""
+
+
 class MissingObjectError(MiniGitError):
     """Raised when a referenced object does not exist."""
 
