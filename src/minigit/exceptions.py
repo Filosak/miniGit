@@ -23,3 +23,18 @@ class MissingObjectError(MiniGitError):
 
 class CorruptedObjectError(MiniGitError):
     """Raised when an object's content does not match its hash."""
+
+class InvalidBranchNameError(MiniGitError):
+    """Raised when a branch name is not allowed."""
+
+
+class BranchExistsError(MiniGitError):
+    """Raised when creating a branch that already exists."""
+
+
+class UnknownTargetError(MiniGitError):
+    """Raised when a checkout target is neither a branch nor a commit."""
+
+
+class UncommittedChangesError(MiniGitError):
+    """Raised when checkout would overwrite uncommitted changes."""

@@ -43,3 +43,8 @@ def read_object(repo_root: Path, obj_hash: str) -> bytes:
     if hash_bytes(data) != obj_hash:
         raise CorruptedObjectError(f"Object {obj_hash} is corrupted") #if the content does not match its hash, it raises a CorruptedObjectError
     return data
+
+#checks if an object with the given hash is stored in the repository
+def object_exists(repo_root: Path, obj_hash: str) -> bool:
+    """Return True if an object with the given hash is stored."""
+    return object_path(repo_root, obj_hash).is_file()
