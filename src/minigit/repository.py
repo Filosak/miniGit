@@ -49,18 +49,20 @@ def find_repo_root(start: Path) -> Path:
     raise NotARepositoryError(f"Not a MiniGit repository: {start}")
 
 
-def save_commit(commit: Commit) -> None:
+def save_commit(commit: Commit, path: Path | None = None) -> None:
     """Persist a commit in the repository's commits directory."""
-    minigit_dir = find_repo_root(Path.cwd()) / MINIGIT_DIR
+    start = path if path is not None else Path.cwd()
+    minigit_dir = find_repo_root(start) / MINIGIT_DIR
     commit_path = minigit_dir / COMMITS_DIR / f"{commit.id}.json"
     commit_path.write_text(
         json.dumps(commit.to_dict(), sort_keys=True, indent=2), encoding="utf-8"
     )
 
 
-def create_commit(message: str) -> Commit:
+def create_commit(message: str, path: Path | None = None) -> Commit:
     """Create and persist a commit from the staged index."""
-    repo_root = find_repo_root(Path.cwd())
+    start = path if path is not None else Path.cwd()
+    repo_root = find_repo_root(start)
     minigit_dir = repo_root / MINIGIT_DIR
     head = (minigit_dir / HEAD_FILE).read_text(encoding="utf-8").strip()
     if not head.startswith(f"ref: {REFS_DIR}/"):
@@ -85,7 +87,7 @@ def create_commit(message: str) -> Commit:
 
     parent_id = ref_path.read_text(encoding="utf-8").strip() or None
     commit = Commit.create(message, parent_id, files)
-    save_commit(commit)
+    save_commit(commit, repo_root)
     ref_path.write_text(commit.id, encoding="utf-8")
     index_path.write_text("{}", encoding="utf-8")
     return commit
