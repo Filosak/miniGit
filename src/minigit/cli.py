@@ -82,7 +82,7 @@ def cmd_checkout(args: argparse.Namespace) -> None:
     """Switch to a branch or restore the state of a commit."""
     try:
         print(checkout(find_repo_root(Path.cwd()), args.target))
-    except OSError as error:
+    except (OSError, ValueError) as error:
         raise MiniGitError(str(error)) from error
 
 

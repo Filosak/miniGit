@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from minigit.branch import load_commit_files
 from minigit.commit import Commit
 from minigit.constants import (
     COMMITS_DIR,
@@ -87,7 +88,9 @@ def create_commit(message: str, path: Path | None = None) -> Commit:
         raise ValueError("Commit message cannot be empty")
 
     parent_id = ref_path.read_text(encoding="utf-8").strip() or None
-    commit = Commit.create(message, parent_id, files)
+    snapshot = load_commit_files(repo_root, parent_id)
+    snapshot.update(files)
+    commit = Commit.create(message, parent_id, snapshot)
     save_commit(commit, repo_root)
     ref_path.write_text(commit.id, encoding="utf-8")
     index_path.write_text("{}", encoding="utf-8")

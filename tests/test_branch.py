@@ -1,5 +1,7 @@
 """Tests for branches and checkout (through the CLI)"""
 
+import json
+
 import pytest
 
 from minigit.cli import main
@@ -101,6 +103,35 @@ def test_checkout_old_commit_restores_state(repo, capsys):
     assert (repo / ".minigit" / "HEAD").read_text() == first
 
 
+def test_checkout_restores_unchanged_files_from_commit_tree(repo):
+    commit_file(repo, "a.txt", "v1", "one")
+    commit_file(repo, "b.txt", "v2", "two")
+    second = head_id(repo)
+
+    commit_path = repo / ".minigit" / "commits" / f"{second}.json"
+    commit_data = json.loads(commit_path.read_text(encoding="utf-8"))
+    commit_data["files"] = {"b.txt": commit_data["files"]["b.txt"]}
+    commit_path.write_text(json.dumps(commit_data), encoding="utf-8")
+
+    commit_file(repo, "a.txt", "v3", "three")
+
+    main(["checkout", second])
+
+    assert (repo / "a.txt").read_text() == "v1"
+    assert (repo / "b.txt").read_text() == "v2"
+
+
+def test_checkout_refuses_staged_changes(repo, capsys):
+    commit_file(repo, "a.txt", "v1", "one")
+    first = head_id(repo)
+    (repo / "a.txt").write_text("staged")
+    main(["add", "a.txt"])
+
+    assert "Staged changes would be lost" in fails(capsys, "checkout", first)
+    assert (repo / "a.txt").read_text() == "staged"
+    assert head_id(repo) == first
+
+
 def test_checkout_branch_after_detached(repo):
     commit_file(repo, "a.txt", "v1", "one")
     first = head_id(repo)
@@ -159,6 +190,16 @@ def test_checkout_preserves_binary_and_empty_files(repo):
     main(["checkout", first])
     assert (repo / "b.bin").read_bytes() == bytes(range(256))
     assert (repo / "e.txt").read_text() == ""
+
+
+def test_status_is_clean_at_detached_commit(repo, capsys):
+    commit_file(repo, "a.txt", "v1", "one")
+    commit_file(repo, "a.txt", "v2", "two")
+
+    main(["checkout", head_id(repo)[:7]])
+    main(["status"])
+
+    assert "Nothing changed" in capsys.readouterr().out
 
 
 def test_checkout_detects_corrupted_object(repo, capsys):
