@@ -1,13 +1,11 @@
-# imports
-import json
-
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from pathlib import Path
-from minigit import constants, repository
+from minigit.branch import head_commit_id, load_commit_files
 from minigit.constants import MINIGIT_DIR
 from minigit.objects import hash_bytes
+from minigit.repository import find_repo_root
 
 # dataclasses
 @dataclass
@@ -72,27 +70,5 @@ def get_working_status(path: Path) -> dict[str, str]:
 #
 def get_stored_status() -> dict[str, str]:
     """ Returns a dictionary of the files in the last commit and their hashes """
-    final_stored = {}
-
-    repo_root_path = repository.find_repo_root(Path.cwd())
-    head_path = repo_root_path / constants.MINIGIT_DIR / constants.HEAD_FILE
-
-    if not head_path.exists():
-        raise FileNotFoundError(f"HEAD file {head_path} does not exist.")
-    
-    branch_path = repo_root_path / constants.MINIGIT_DIR / constants.REFS_DIR / head_path.read_text(encoding="utf-8").strip().removeprefix("ref: ")
-
-    if branch_path.exists():
-        commit_hash = branch_path.read_text().strip()
-
-        if not commit_hash:
-            final_stored = {}
-        else:
-            commit_path = repo_root_path / constants.MINIGIT_DIR / constants.COMMITS_DIR / f"{commit_hash}.json"
-            
-            if commit_path.exists():
-                final_stored = json.loads(commit_path.read_text(encoding="utf-8"))["files"]
-            else:
-                raise FileNotFoundError(f"Commit file {commit_path} does not exist.")
-
-    return final_stored
+    repo_root = find_repo_root(Path.cwd())
+    return load_commit_files(repo_root, head_commit_id(repo_root))

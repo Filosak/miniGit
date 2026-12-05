@@ -212,13 +212,6 @@ def test_status_empty_repository(repo, capsys):
     assert "Nothing changed" in capsys.readouterr().out
 
 
-# These depend on status.get_stored_status(), which currently looks for
-# .minigit/refs/refs/main instead of .minigit/refs/main and so always sees
-# an empty commit. Remove xfail once that is fixed.
-BUG = pytest.mark.xfail(reason="get_stored_status() reads the wrong ref path", strict=True)
-
-
-@BUG
 def test_status_clean_after_commit(repo, capsys):
     (repo / "a.txt").write_text("x")
     run("add", "a.txt")
@@ -228,7 +221,6 @@ def test_status_clean_after_commit(repo, capsys):
     assert "Nothing changed" in capsys.readouterr().out
 
 
-@BUG
 def test_status_modified(repo, capsys):
     (repo / "main.py").write_text("v1")
     run("add", "main.py")
@@ -240,7 +232,6 @@ def test_status_modified(repo, capsys):
     assert "Modified:" in out and "    main.py" in out
 
 
-@BUG
 def test_status_deleted(repo, capsys):
     (repo / "a.txt").write_text("x")
     run("add", "a.txt")
