@@ -1,22 +1,21 @@
 """Tests for creating and persisting commits."""
 
 import json
-from pathlib import Path
 
 import pytest
 
+from minigit.commit import Commit
 from minigit.exceptions import NothingToCommitError
-from minigit.repository import create_commit, init_repo
+from minigit.repository import create_commit, init_repo, save_commit
 
 
-def test_create_commit_persists_commit_and_advances_branch(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    minigit_dir = init_repo(Path.cwd())
+def test_create_commit_persists_commit_and_advances_branch(tmp_path):
+    minigit_dir = init_repo(tmp_path)
     (minigit_dir / "index.json").write_text(
         json.dumps({"hello.txt": "object-hash"}), encoding="utf-8"
     )
 
-    commit = create_commit("Add hello")
+    commit = create_commit("Add hello", tmp_path)
 
     persisted = json.loads(
         (minigit_dir / "commits" / f"{commit.id}.json").read_text(encoding="utf-8")
@@ -29,24 +28,53 @@ def test_create_commit_persists_commit_and_advances_branch(tmp_path, monkeypatch
     assert json.loads((minigit_dir / "index.json").read_text(encoding="utf-8")) == {}
 
 
-def test_create_commit_uses_current_commit_as_parent(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    minigit_dir = init_repo(Path.cwd())
+def test_create_commit_uses_current_commit_as_parent(tmp_path):
+    minigit_dir = init_repo(tmp_path)
     index_path = minigit_dir / "index.json"
     index_path.write_text(json.dumps({"first.txt": "first-hash"}), encoding="utf-8")
-    first_commit = create_commit("First commit")
+    first_commit = create_commit("First commit", tmp_path)
     index_path.write_text(json.dumps({"second.txt": "second-hash"}), encoding="utf-8")
 
-    second_commit = create_commit("Second commit")
+    second_commit = create_commit("Second commit", tmp_path)
 
     assert second_commit.parent_id == first_commit.id
     assert second_commit.id != first_commit.id
 
 
-def test_create_commit_requires_staged_files(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    minigit_dir = init_repo(Path.cwd())
+def test_create_commit_requires_staged_files(tmp_path):
+    minigit_dir = init_repo(tmp_path)
 
     with pytest.raises(NothingToCommitError):
-        create_commit("Empty commit")
+        create_commit("Empty commit", tmp_path)
+
+
+def test_create_commit_defaults_to_current_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    minigit_dir = init_repo(tmp_path)
+    (minigit_dir / "index.json").write_text(
+        json.dumps({"hello.txt": "object-hash"}), encoding="utf-8"
+    )
+
+    commit = create_commit("Add hello")
+
+    assert (minigit_dir / "commits" / f"{commit.id}.json").is_file()
+
+
+def test_save_commit_accepts_repository_path(tmp_path):
+    minigit_dir = init_repo(tmp_path)
+    commit = Commit.create("Add hello", None, {"hello.txt": "object-hash"})
+
+    save_commit(commit, tmp_path)
+
+    assert (minigit_dir / "commits" / f"{commit.id}.json").is_file()
+
+
+def test_save_commit_defaults_to_current_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    minigit_dir = init_repo(tmp_path)
+    commit = Commit.create("Add hello", None, {"hello.txt": "object-hash"})
+
+    save_commit(commit)
+
+    assert (minigit_dir / "commits" / f"{commit.id}.json").is_file()
 
