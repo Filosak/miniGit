@@ -58,16 +58,16 @@ def test_unknown_command():
         build_parser().parse_args(["nonsense"])
 
 
-@pytest.mark.parametrize("command", ["init", "add", "commit", "status", "verify"])
+@pytest.mark.parametrize("command", ["init", "add", "commit", "status", "verify", "branch", "checkout"])
 def test_implemented_commands_have_handlers(command):
     from minigit.cli import cmd_not_implemented
 
-    argv = {"add": ["add", "x"], "commit": ["commit", "-m", "m"]}.get(command, [command])
+    argv = {"add": ["add", "x"], "commit": ["commit", "-m", "m"], "checkout": ["checkout", "x"]}.get(command, [command])
     assert build_parser().parse_args(argv).handler is not cmd_not_implemented
 
 
 @pytest.mark.parametrize(
-    "argv", [["log"], ["diff"], ["branch"], ["checkout", "abc"]]
+    "argv", [["log"], ["diff"]]
 )
 def test_unimplemented_commands_report_error(repo, capsys, argv):
     assert "not implemented yet" in run_fails(capsys, *argv)

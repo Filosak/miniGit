@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from minigit.branch import checkout, create_branch, current_branch, list_branches
 from minigit.exceptions import MiniGitError
 from minigit.index import Index
 from minigit.repository import create_commit, find_repo_root, init_repo
@@ -66,6 +67,25 @@ def cmd_status(args: argparse.Namespace) -> None:
         print("Nothing changed")
 
 
+def cmd_branch(args: argparse.Namespace) -> None:
+    """List branches, or create a new one when a name is given."""
+    repo_root = find_repo_root(Path.cwd())
+    if args.name:
+        create_branch(repo_root, args.name)
+        return
+    current = current_branch(repo_root)
+    for name in list_branches(repo_root):
+        print(f"{'*' if name == current else ' '} {name}")
+
+
+def cmd_checkout(args: argparse.Namespace) -> None:
+    """Switch to a branch or restore the state of a commit."""
+    try:
+        print(checkout(find_repo_root(Path.cwd()), args.target))
+    except OSError as error:
+        raise MiniGitError(str(error)) from error
+
+
 def cmd_verify(args: argparse.Namespace) -> None:
     """Check the repository for corrupted and missing objects."""
     report = verify_repo(find_repo_root(Path.cwd()))
@@ -103,8 +123,12 @@ def build_parser() -> argparse.ArgumentParser:
     # Not implemented yet - replace the handler once the function exists
     register("log", "show commit history")
     register("diff", "show changes in text files").add_argument("files", nargs="*")
-    register("branch", "list or create branches").add_argument("name", nargs="?")
-    register("checkout", "switch to a branch or commit").add_argument("target")
+    register("branch", "list or create branches", cmd_branch).add_argument(
+        "name", nargs="?"
+    )
+    register("checkout", "switch to a branch or commit", cmd_checkout).add_argument(
+        "target"
+    )
     register("verify", "check repository integrity", cmd_verify)
     return parser
 
