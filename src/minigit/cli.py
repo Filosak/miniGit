@@ -5,16 +5,12 @@ import sys
 from pathlib import Path
 
 from minigit.exceptions import MiniGitError
-from minigit.repository import checkout, init_repo
+from minigit.repository import init_repo
 
 
 def cmd_init(args: argparse.Namespace) -> None:
     minigit_dir = init_repo(Path.cwd())
     print(f"Initialized empty MiniGit repository in {minigit_dir}")
-
-
-def cmd_checkout(args: argparse.Namespace) -> None:
-    checkout(args.target, Path.cwd())
 
 
 def cmd_not_implemented(args: argparse.Namespace) -> None:
@@ -37,9 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     register("log", "show commit history")
     register("diff", "show changes in text files").add_argument("files", nargs="*")
     register("branch", "list or create branches").add_argument("name", nargs="?")
-    register("checkout", "switch to a branch or commit", cmd_checkout).add_argument(
-        "target"
-    )
+    register("checkout", "switch to a branch or commit").add_argument("target")
     return parser
 
 
