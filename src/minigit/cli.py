@@ -5,15 +5,66 @@ import sys
 from pathlib import Path
 
 from minigit.exceptions import MiniGitError
-from minigit.repository import init_repo
-
-from minigit.repository import find_repo_root, init_repo
+from minigit.index import Index
+from minigit.repository import create_commit, find_repo_root, init_repo
+from minigit.status import compare_working_stored, get_stored_status, get_working_status
 from minigit.verify import verify_repo
+
+SHORT_ID_LENGTH = 7
 
 
 def cmd_init(args: argparse.Namespace) -> None:
+    """Create a new repository in the current directory."""
     minigit_dir = init_repo(Path.cwd())
     print(f"Initialized empty MiniGit repository in {minigit_dir}")
+
+
+def cmd_add(args: argparse.Namespace) -> None:
+    """Stage the given files."""
+    try:
+        Index().add([Path(name) for name in args.files])
+    except (OSError, ValueError) as error:
+        # Index.add raises plain OSError/ValueError (missing file, outside repo)
+        raise MiniGitError(str(error)) from error
+
+
+def cmd_commit(args: argparse.Namespace) -> None:
+    """Create a commit from the staged files."""
+    try:
+        commit = create_commit(args.message)
+    except (OSError, ValueError) as error:
+        raise MiniGitError(str(error)) from error
+    print(f"commit {commit.id[:SHORT_ID_LENGTH]}")
+    print(f"Message: {commit.message}")
+
+
+def cmd_status(args: argparse.Namespace) -> None:
+    """Show modified, untracked and deleted files."""
+    try:
+        repo_root = find_repo_root(Path.cwd())
+        status = compare_working_stored(
+            get_stored_status(), get_working_status(repo_root)
+        )
+    except OSError as error:
+        raise MiniGitError(str(error)) from error
+
+    sections = (
+        ("Modified", status.modified),
+        ("Untracked", status.new),
+        ("Deleted", status.deleted),
+    )
+    printed = False
+    for title, paths in sections:
+        if paths:
+            if printed:
+                print()
+            print(f"{title}:")
+            for path in paths:
+                print(f"    {path}")
+            printed = True
+    if not printed:
+        print("Nothing changed")
+
 
 def cmd_verify(args: argparse.Namespace) -> None:
     """Check the repository for corrupted and missing objects."""
@@ -44,15 +95,16 @@ def build_parser() -> argparse.ArgumentParser:
         return command
 
     register("init", "create a new repository", cmd_init)
-    register("add", "stage files").add_argument("files", nargs="+")
-    register("commit", "record staged changes").add_argument("-m", "--message", required=True)
-    register("status", "show changed files")
+    register("add", "stage files", cmd_add).add_argument("files", nargs="+")
+    register("commit", "record staged changes", cmd_commit).add_argument(
+        "-m", "--message", required=True
+    )
+    register("status", "show changed files", cmd_status)
+    # Not implemented yet - replace the handler once the function exists
     register("log", "show commit history")
     register("diff", "show changes in text files").add_argument("files", nargs="*")
     register("branch", "list or create branches").add_argument("name", nargs="?")
     register("checkout", "switch to a branch or commit").add_argument("target")
-
-    # Register the "verify" command and connect it to cmd_verify
     register("verify", "check repository integrity", cmd_verify)
     return parser
 
