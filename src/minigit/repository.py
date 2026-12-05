@@ -91,3 +91,59 @@ def create_commit(message: str, path: Path | None = None) -> Commit:
     ref_path.write_text(commit.id, encoding="utf-8")
     index_path.write_text("{}", encoding="utf-8")
     return commit
+
+
+def print_commit_history(path: Path | None = None) -> None:
+    """Print commits on the current branch, starting with the latest."""
+    start = path if path is not None else Path.cwd()
+    repo_root = find_repo_root(start)
+    minigit_dir = repo_root / MINIGIT_DIR
+    head = (minigit_dir / HEAD_FILE).read_text(encoding="utf-8").strip()
+    if not head.startswith(f"ref: {REFS_DIR}/"):
+        raise ValueError(f"Invalid HEAD reference: {head}")
+
+    ref_path = (minigit_dir / head.removeprefix("ref: ")).resolve()
+    refs_dir = (minigit_dir / REFS_DIR).resolve()
+    if not ref_path.is_relative_to(refs_dir):
+        raise ValueError(f"HEAD reference is outside {REFS_DIR}/: {head}")
+
+    commit_id = ref_path.read_text(encoding="utf-8").strip()
+    if not commit_id:
+        print("No commits yet.")
+        return
+
+    commits_dir = minigit_dir / COMMITS_DIR
+    visited: set[str] = set()
+    while commit_id:
+        if (
+            len(commit_id) != 64
+            or any(character not in "0123456789abcdef" for character in commit_id)
+        ):
+            raise ValueError(f"Invalid commit ID: {commit_id}")
+        if commit_id in visited:
+            raise ValueError(f"Commit history contains a cycle at {commit_id}")
+        visited.add(commit_id)
+
+        commit_data = json.loads(
+            (commits_dir / f"{commit_id}.json").read_text(encoding="utf-8")
+        )
+        if (
+            not isinstance(commit_data, dict)
+            or commit_data.get("id") != commit_id
+            or not isinstance(commit_data.get("message"), str)
+            or not isinstance(commit_data.get("timestamp"), str)
+        ):
+            raise ValueError(f"Invalid commit data for {commit_id}")
+
+        print(
+            f"commit {commit_id}\n"
+            f"Date: {commit_data['timestamp']}\n"
+            f"    {commit_data['message']}\n"
+        )
+
+        parent_id = commit_data.get("parent_id")
+        if parent_id is not None and (
+            not isinstance(parent_id, str) or not parent_id
+        ):
+            raise ValueError(f"Invalid parent ID in commit {commit_id}")
+        commit_id = parent_id or ""
