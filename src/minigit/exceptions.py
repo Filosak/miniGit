@@ -17,6 +17,14 @@ class NothingToCommitError(MiniGitError):
     """Raised when a commit is requested with no staged files."""
 
 
+class CommitNotFoundError(MiniGitError):
+    """Raised when a requested commit does not exist."""
+
+
+class DirtyWorkingTreeError(MiniGitError):
+    """Raised when checkout would overwrite uncommitted changes."""
+
+
 class MissingObjectError(MiniGitError):
     """Raised when a referenced object does not exist."""
 
