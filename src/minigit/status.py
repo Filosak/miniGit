@@ -23,7 +23,7 @@ class Status:
 # input: {"file1.txt": "hash1"}, {"file1.txt": "hash2"}
 # output: Status(modified=["file1.txt"], new=[], deleted=[]), get_working_status()
 # 
-def compare_working_stored(committed: dict[str, str], working: dict[str, str]) -> Status:
+def get_status(committed: dict[str, str], working: dict[str, str]) -> Status:
     """ Compares the commited files and the working files and returns a Status object """
     return Status(
         modified=sorted(p for p in committed.keys() & working.keys() if committed[p] != working[p]), # Checks for files that are in committed and working snapshots but have different hashes.
@@ -39,7 +39,14 @@ def compare_working_stored(committed: dict[str, str], working: dict[str, str]) -
 def iter_working_files(root: Path) -> Iterator[Path]:
     """ Yeild all files under root except the .minigit directory """
     for path in sorted(root.iterdir()):
-        if path.name == MINIGIT_DIR:
+        if path.name in {
+            MINIGIT_DIR,
+            ".git",
+            ".venv",
+            ".pytest_cache",
+            "__pycache__",
+            "miniGit",
+        }:
             continue
         if path.is_dir():
             yield from iter_working_files(path)
@@ -60,7 +67,9 @@ def get_working_status(path: Path) -> dict[str, str]:
 
     return final
 
-
+#
+# output: dict[str, str] of all files under the last commit and their hashes
+#
 def get_stored_status() -> dict[str, str]:
     """ Returns a dictionary of the files in the last commit and their hashes """
     final_stored = {}
