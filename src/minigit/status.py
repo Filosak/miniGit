@@ -23,7 +23,7 @@ class Status:
 # input: {"file1.txt": "hash1"}, {"file1.txt": "hash2"}
 # output: Status(modified=["file1.txt"], new=[], deleted=[]), get_working_status()
 # 
-def get_status(committed: dict[str, str], working: dict[str, str]) -> Status:
+def compare_working_stored(committed: dict[str, str], working: dict[str, str]) -> Status:
     """ Compares the commited files and the working files and returns a Status object """
     return Status(
         modified=sorted(p for p in committed.keys() & working.keys() if committed[p] != working[p]), # Checks for files that are in committed and working snapshots but have different hashes.
