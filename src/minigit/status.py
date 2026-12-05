@@ -39,7 +39,14 @@ def compare_working_stored(committed: dict[str, str], working: dict[str, str]) -
 def iter_working_files(root: Path) -> Iterator[Path]:
     """ Yeild all files under root except the .minigit directory """
     for path in sorted(root.iterdir()):
-        if path.name == MINIGIT_DIR:
+        if path.name in {
+            MINIGIT_DIR,
+            ".git",
+            ".venv",
+            ".pytest_cache",
+            "__pycache__",
+            "miniGit",
+        }:
             continue
         if path.is_dir():
             yield from iter_working_files(path)
@@ -60,7 +67,9 @@ def get_working_status(path: Path) -> dict[str, str]:
 
     return final
 
-
+#
+# output: dict[str, str] of all files under the last commit and their hashes
+#
 def get_stored_status() -> dict[str, str]:
     """ Returns a dictionary of the files in the last commit and their hashes """
     final_stored = {}
