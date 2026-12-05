@@ -1,6 +1,7 @@
 """Creating a repository and locating its root directory"""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 from minigit.commit import Commit
@@ -93,8 +94,8 @@ def create_commit(message: str, path: Path | None = None) -> Commit:
     return commit
 
 
-def print_commit_history(path: Path | None = None) -> None:
-    """Print commits on the current branch, starting with the latest."""
+def get_commit_history(path: Path | None = None) -> list[Commit]:
+    """Return commits on the current branch, starting with the latest."""
     start = path if path is not None else Path.cwd()
     repo_root = find_repo_root(start)
     minigit_dir = repo_root / MINIGIT_DIR
@@ -109,11 +110,11 @@ def print_commit_history(path: Path | None = None) -> None:
 
     commit_id = ref_path.read_text(encoding="utf-8").strip()
     if not commit_id:
-        print("No commits yet.")
-        return
+        return []
 
     commits_dir = minigit_dir / COMMITS_DIR
     visited: set[str] = set()
+    history: list[Commit] = []
     while commit_id:
         if (
             len(commit_id) != 64
@@ -132,18 +133,49 @@ def print_commit_history(path: Path | None = None) -> None:
             or commit_data.get("id") != commit_id
             or not isinstance(commit_data.get("message"), str)
             or not isinstance(commit_data.get("timestamp"), str)
+            or not isinstance(commit_data.get("files"), dict)
+            or not all(
+                isinstance(file_path, str) and isinstance(obj_hash, str)
+                for file_path, obj_hash in commit_data["files"].items()
+            )
         ):
             raise ValueError(f"Invalid commit data for {commit_id}")
-
-        print(
-            f"commit {commit_id}\n"
-            f"Date: {commit_data['timestamp']}\n"
-            f"    {commit_data['message']}\n"
-        )
 
         parent_id = commit_data.get("parent_id")
         if parent_id is not None and (
             not isinstance(parent_id, str) or not parent_id
         ):
             raise ValueError(f"Invalid parent ID in commit {commit_id}")
+
+        try:
+            timestamp = datetime.fromisoformat(commit_data["timestamp"])
+        except ValueError as error:
+            raise ValueError(f"Invalid timestamp in commit {commit_id}") from error
+
+        history.append(
+            Commit(
+                commit_id,
+                commit_data["message"],
+                timestamp,
+                parent_id,
+                commit_data["files"],
+            )
+        )
         commit_id = parent_id or ""
+
+    return history
+
+
+def print_commit_history(path: Path | None = None) -> None:
+    """Print commits on the current branch, starting with the latest."""
+    history = get_commit_history(path)
+    if not history:
+        print("No commits yet.")
+        return
+
+    for commit in history:
+        print(
+            f"commit {commit.id}\n"
+            f"Date: {commit.timestamp.isoformat()}\n"
+            f"    {commit.message}\n"
+        )
