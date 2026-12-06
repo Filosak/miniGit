@@ -40,18 +40,24 @@ def cmd_commit(args: argparse.Namespace) -> None:
 
 
 def cmd_status(args: argparse.Namespace) -> None:
-    """Show modified, untracked and deleted files."""
+    """Show staged, modified, untracked and deleted files."""
     try:
         repo_root = find_repo_root(Path.cwd())
         status = compare_working_stored(
             get_stored_status(), get_working_status(repo_root)
         )
+        staged = sorted(Index().index)
     except OSError as error:
         raise MiniGitError(str(error)) from error
 
+    # staged files are listed once, in their own section
+    modified = [path for path in status.modified if path not in staged]
+    untracked = [path for path in status.new if path not in staged]
+
     sections = (
-        ("Modified", status.modified),
-        ("Untracked", status.new),
+        ("Staged", staged),
+        ("Modified", modified),
+        ("Untracked", untracked),
         ("Deleted", status.deleted),
     )
     printed = False
