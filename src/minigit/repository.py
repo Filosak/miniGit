@@ -103,15 +103,14 @@ def get_commit_history(path: Path | None = None) -> list[Commit]:
     repo_root = find_repo_root(start)
     minigit_dir = repo_root / MINIGIT_DIR
     head = (minigit_dir / HEAD_FILE).read_text(encoding="utf-8").strip()
-    if not head.startswith(f"ref: {REFS_DIR}/"):
-        raise ValueError(f"Invalid HEAD reference: {head}")
-
-    ref_path = (minigit_dir / head.removeprefix("ref: ")).resolve()
-    refs_dir = (minigit_dir / REFS_DIR).resolve()
-    if not ref_path.is_relative_to(refs_dir):
-        raise ValueError(f"HEAD reference is outside {REFS_DIR}/: {head}")
-
-    commit_id = ref_path.read_text(encoding="utf-8").strip()
+    if head.startswith(f"ref: {REFS_DIR}/"):
+        ref_path = (minigit_dir / head.removeprefix("ref: ")).resolve()
+        refs_dir = (minigit_dir / REFS_DIR).resolve()
+        if not ref_path.is_relative_to(refs_dir):
+            raise ValueError(f"HEAD reference is outside {REFS_DIR}/: {head}")
+        commit_id = ref_path.read_text(encoding="utf-8").strip()
+    else:
+        commit_id = head  # detached HEAD holds the commit ID itself
     if not commit_id:
         return []
 

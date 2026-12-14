@@ -4,10 +4,24 @@ import argparse
 import sys
 from pathlib import Path
 
-from minigit.branch import checkout, create_branch, current_branch, list_branches
+from minigit.branch import (
+    checkout,
+    create_branch,
+    current_branch,
+    head_commit_id,
+    list_branches,
+    load_commit_files,
+)
+from minigit.diff import diff_file
 from minigit.exceptions import MiniGitError
 from minigit.index import Index
-from minigit.repository import create_commit, find_repo_root, init_repo
+from minigit.repository import (
+    create_commit,
+    find_repo_root,
+    get_commit_history,
+    init_repo,
+    print_commit_history,
+)
 from minigit.status import compare_working_stored, get_stored_status, get_working_status
 from minigit.verify import verify_repo
 
@@ -107,15 +121,55 @@ def cmd_verify(args: argparse.Namespace) -> None:
     print("OK: all objects are valid")
 
 
-def cmd_not_implemented(args: argparse.Namespace) -> None:
-    raise MiniGitError(f"'{args.command}' is not implemented yet")
+def cmd_log(args: argparse.Namespace) -> None:
+    """Show the commit history, latest first."""
+    try:
+        print_commit_history(Path.cwd())
+    except (OSError, ValueError) as error:
+        raise MiniGitError(str(error)) from error
+
+
+def cmd_diff(args: argparse.Namespace) -> None:
+    """Show changes in the given files, or in all tracked files."""
+    try:
+        repo_root = find_repo_root(Path.cwd())
+        history = get_commit_history(repo_root)
+        tracked = set(load_commit_files(repo_root, head_commit_id(repo_root)))
+        if len(history) > 1:
+            tracked |= set(history[1].files)
+
+        if args.files:
+            # paths are relative to the current directory, commits use the root
+            paths = []
+            for name in args.files:
+                path = Path(name).resolve()
+                if not path.is_relative_to(repo_root):
+                    raise ValueError(f"File is outside the repository: {name}")
+                rel_path = path.relative_to(repo_root).as_posix()
+                if rel_path not in tracked and not path.is_file():
+                    raise ValueError(f"No such file: {name}")
+                paths.append(rel_path)
+        else:
+            paths = sorted(tracked)
+
+        for rel_path in paths:
+            try:
+                output = diff_file(repo_root, rel_path)
+            except ValueError as error:
+                if args.files:
+                    raise
+                print(error)  # one binary file must not stop the others
+                continue
+            print(output, end="")
+    except (OSError, ValueError) as error:
+        raise MiniGitError(str(error)) from error
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="minigit")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    def register(name, help_text, handler=cmd_not_implemented):
+    def register(name, help_text, handler):
         command = commands.add_parser(name, help=help_text)
         command.set_defaults(handler=handler)
         return command
@@ -126,9 +180,10 @@ def build_parser() -> argparse.ArgumentParser:
         "-m", "--message", required=True
     )
     register("status", "show changed files", cmd_status)
-    # Not implemented yet - replace the handler once the function exists
-    register("log", "show commit history")
-    register("diff", "show changes in text files").add_argument("files", nargs="*")
+    register("log", "show commit history", cmd_log)
+    register("diff", "show changes in text files", cmd_diff).add_argument(
+        "files", nargs="*"
+    )
     register("branch", "list or create branches", cmd_branch).add_argument(
         "name", nargs="?"
     )
