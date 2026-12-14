@@ -58,21 +58,6 @@ def test_unknown_command():
         build_parser().parse_args(["nonsense"])
 
 
-@pytest.mark.parametrize("command", ["init", "add", "commit", "status", "verify", "branch", "checkout"])
-def test_implemented_commands_have_handlers(command):
-    from minigit.cli import cmd_not_implemented
-
-    argv = {"add": ["add", "x"], "commit": ["commit", "-m", "m"], "checkout": ["checkout", "x"]}.get(command, [command])
-    assert build_parser().parse_args(argv).handler is not cmd_not_implemented
-
-
-@pytest.mark.parametrize(
-    "argv", [["log"], ["diff"]]
-)
-def test_unimplemented_commands_report_error(repo, capsys, argv):
-    assert "not implemented yet" in run_fails(capsys, *argv)
-
-
 # --- init -------------------------------------------------------------------
 
 def test_init(tmp_path, monkeypatch, capsys):
@@ -279,3 +264,45 @@ def test_verify_detects_missing_object(repo, capsys):
     captured = capsys.readouterr()
     assert exc.value.code == 1
     assert "missing object" in captured.out
+
+# --- log and diff -----------------------------------------------------------
+
+def commit_file(repo, content, message):
+    (repo / "a.txt").write_text(content)
+    run("add", "a.txt")
+    run("commit", "-m", message)
+
+
+def test_log_latest_first(repo, capsys):
+    commit_file(repo, "v1\n", "one")
+    commit_file(repo, "v2\n", "two")
+    capsys.readouterr()
+    run("log")
+    out = capsys.readouterr().out
+    assert out.index("two") < out.index("one")
+
+
+def test_log_detached_head(repo, capsys):
+    commit_file(repo, "v1\n", "one")
+    first = (repo / ".minigit" / "refs" / "main").read_text()
+    commit_file(repo, "v2\n", "two")
+    run("checkout", first)
+    capsys.readouterr()
+    run("log")
+    out = capsys.readouterr().out
+    assert "one" in out and "two" not in out
+
+
+@pytest.mark.parametrize("argv", [["diff"], ["diff", "a.txt"]])
+def test_diff(repo, capsys, argv):
+    commit_file(repo, "v1\n", "one")
+    commit_file(repo, "v2\n", "two")
+    (repo / "a.txt").write_text("v3")
+    capsys.readouterr()
+    run(*argv)
+    out = capsys.readouterr().out
+    assert "-v1\n+v3\n\\ No newline at end of file\n" in out
+
+
+def test_diff_unknown_file(repo, capsys):
+    assert "No such file" in run_fails(capsys, "diff", "nope.txt")

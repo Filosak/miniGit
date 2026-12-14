@@ -37,7 +37,8 @@ def diff_file(repo_root: Path, rel_path: str) -> str:
         raise ValueError(f"Cannot diff non-UTF-8 file: {rel_path}") from error
 
     return "".join(
-        difflib.unified_diff(
+        line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n"
+        for line in difflib.unified_diff(
             previous_lines,
             current_lines,
             fromfile=f"a/{rel_path}",
