@@ -64,7 +64,7 @@ def referenced_hashes(repo_root: Path) -> set[str]:
     """Return all object hashes referenced by the index and by commits."""
     minigit_dir = repo_root / MINIGIT_DIR
     index = json.loads((minigit_dir / INDEX_FILE).read_text(encoding="utf-8"))
-    hashes = set(index.values())
+    hashes = {obj_hash for obj_hash in index.values() if obj_hash is not None}
     for commit_path in sorted((minigit_dir / COMMITS_DIR).glob("*.json")):
         commit_data = json.loads(commit_path.read_text(encoding="utf-8"))
         hashes.update(commit_data["files"].values())
