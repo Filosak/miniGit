@@ -78,18 +78,24 @@ def create_commit(message: str, path: Path | None = None) -> Commit:
     index_path = minigit_dir / INDEX_FILE
     files = json.loads(index_path.read_text(encoding="utf-8"))
     if not isinstance(files, dict) or not all(
-        isinstance(path, str) and isinstance(obj_hash, str)
+        isinstance(path, str) and (obj_hash is None or isinstance(obj_hash, str))
         for path, obj_hash in files.items()
     ):
-        raise ValueError("The staging index must map file paths to object hashes")
+        raise ValueError(
+            "The staging index must map file paths to object hashes (null = deletion)"
+        )
     if not files:
         raise NothingToCommitError("There are no staged files to commit")
     if not message.strip():
-        raise ValueError("Commit message cannot be empty")
+        raise ValueError("Commit message must not be empty")
 
     parent_id = ref_path.read_text(encoding="utf-8").strip() or None
     snapshot = load_commit_files(repo_root, parent_id)
-    snapshot.update(files)
+    for rel_path, obj_hash in files.items():
+        if obj_hash is None:
+            snapshot.pop(rel_path, None)  # staged deletion
+        else:
+            snapshot[rel_path] = obj_hash
     commit = Commit.create(message, parent_id, snapshot)
     save_commit(commit, repo_root)
     ref_path.write_text(commit.id, encoding="utf-8")

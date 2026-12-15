@@ -49,3 +49,43 @@ def test_add_rejects_files_outside_repository(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="outside the repository"):
         Index().add([outside_file])
+
+def _commit(tmp_path, monkeypatch, name, content):
+    from minigit.repository import create_commit
+
+    (tmp_path / name).write_text(content, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    Index().add([tmp_path / name])
+    create_commit("add " + name)
+
+
+def test_add_deleted_tracked_file_stages_deletion(tmp_path, monkeypatch):
+    init_repo(tmp_path)
+    _commit(tmp_path, monkeypatch, "a.txt", "a")
+    (tmp_path / "a.txt").unlink()
+
+    Index().add([tmp_path / "a.txt"])
+
+    index = json.loads((tmp_path / MINIGIT_DIR / INDEX_FILE).read_text(encoding="utf-8"))
+    assert index == {"a.txt": None}
+
+
+def test_add_deleted_staged_file_unstages_it(tmp_path, monkeypatch):
+    init_repo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "new.txt").write_text("x", encoding="utf-8")
+    Index().add([tmp_path / "new.txt"])
+    (tmp_path / "new.txt").unlink()
+
+    Index().add([tmp_path / "new.txt"])
+
+    index = json.loads((tmp_path / MINIGIT_DIR / INDEX_FILE).read_text(encoding="utf-8"))
+    assert index == {}
+
+
+def test_add_unknown_missing_file_fails(tmp_path, monkeypatch):
+    init_repo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(FileNotFoundError, match="File not found"):
+        Index().add([tmp_path / "ghost.txt"])

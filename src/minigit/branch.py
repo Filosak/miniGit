@@ -69,41 +69,27 @@ def resolve_commit_id(repo_root: Path, prefix: str) -> str | None:
 
 
 def load_commit_files(repo_root: Path, commit_id: str | None) -> dict[str, str]:
-    """Return a commit's complete path -> object hash map ({} for no commit)."""
+    """Return a commit's complete path -> object hash map ({} for no commit).
+
+    Every commit stores the whole project snapshot, so ancestors must not be
+    merged in: that would bring deleted files back.
+    """
     if commit_id is None:
         return {}
 
-    commits_dir = _minigit_dir(repo_root) / COMMITS_DIR
-    history: list[dict[str, str]] = []
-    visited: set[str] = set()
-    while commit_id:
-        if commit_id in visited:
-            raise ValueError(f"Commit history contains a cycle at {commit_id}")
-        visited.add(commit_id)
-
-        path = commits_dir / f"{commit_id}.json"
-        commit = json.loads(path.read_text(encoding="utf-8"))
-        if (
-            not isinstance(commit, dict)
-            or commit.get("id") != commit_id
-            or not isinstance(commit.get("files"), dict)
-            or not all(
-                isinstance(file_path, str) and isinstance(obj_hash, str)
-                for file_path, obj_hash in commit["files"].items()
-            )
-        ):
-            raise ValueError(f"Invalid commit data for {commit_id}")
-
-        parent_id = commit.get("parent_id")
-        if parent_id is not None and not isinstance(parent_id, str):
-            raise ValueError(f"Invalid parent ID in commit {commit_id}")
-        history.append(commit["files"])
-        commit_id = parent_id or ""
-
-    files: dict[str, str] = {}
-    for snapshot in reversed(history):
-        files.update(snapshot)
-    return files
+    path = _minigit_dir(repo_root) / COMMITS_DIR / f"{commit_id}.json"
+    commit = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(commit, dict)
+        or commit.get("id") != commit_id
+        or not isinstance(commit.get("files"), dict)
+        or not all(
+            isinstance(file_path, str) and isinstance(obj_hash, str)
+            for file_path, obj_hash in commit["files"].items()
+        )
+    ):
+        raise ValueError(f"Invalid commit data for {commit_id}")
+    return commit["files"]
 
 
 def _working_path(repo_root: Path, rel_path: str) -> Path:

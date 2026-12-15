@@ -60,19 +60,22 @@ def cmd_status(args: argparse.Namespace) -> None:
         status = compare_working_stored(
             get_stored_status(), get_working_status(repo_root)
         )
-        staged = sorted(Index().index)
+        index = Index().index
     except OSError as error:
         raise MiniGitError(str(error)) from error
 
     # staged files are listed once, in their own section
+    staged = sorted(index)
+    staged_labels = [f"{path} (deleted)" if index[path] is None else path for path in staged]
     modified = [path for path in status.modified if path not in staged]
     untracked = [path for path in status.new if path not in staged]
+    deleted = [path for path in status.deleted if path not in staged]
 
     sections = (
-        ("Staged", staged),
+        ("Staged", staged_labels),
         ("Modified", modified),
         ("Untracked", untracked),
-        ("Deleted", status.deleted),
+        ("Deleted", deleted),
     )
     printed = False
     for title, paths in sections:
