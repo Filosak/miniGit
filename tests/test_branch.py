@@ -108,11 +108,6 @@ def test_checkout_restores_unchanged_files_from_commit_tree(repo):
     commit_file(repo, "b.txt", "v2", "two")
     second = head_id(repo)
 
-    commit_path = repo / ".minigit" / "commits" / f"{second}.json"
-    commit_data = json.loads(commit_path.read_text(encoding="utf-8"))
-    commit_data["files"] = {"b.txt": commit_data["files"]["b.txt"]}
-    commit_path.write_text(json.dumps(commit_data), encoding="utf-8")
-
     commit_file(repo, "a.txt", "v3", "three")
 
     main(["checkout", second])
@@ -120,6 +115,20 @@ def test_checkout_restores_unchanged_files_from_commit_tree(repo):
     assert (repo / "a.txt").read_text() == "v1"
     assert (repo / "b.txt").read_text() == "v2"
 
+def test_checkout_removes_file_deleted_in_commit(repo):
+    commit_file(repo, "a.txt", "v1", "one")
+    commit_file(repo, "b.txt", "v2", "two")
+    both = head_id(repo)
+    (repo / "a.txt").unlink()
+    main(["add", "a.txt"])
+    main(["commit", "-m", "remove a"])
+
+    main(["checkout", both])
+    assert (repo / "a.txt").read_text() == "v1"
+
+    main(["checkout", "main"])
+    assert not (repo / "a.txt").exists()
+    assert (repo / "b.txt").read_text() == "v2"
 
 def test_checkout_refuses_staged_changes(repo, capsys):
     commit_file(repo, "a.txt", "v1", "one")

@@ -306,3 +306,45 @@ def test_diff(repo, capsys, argv):
 
 def test_diff_unknown_file(repo, capsys):
     assert "No such file" in run_fails(capsys, "diff", "nope.txt")
+
+def test_commit_after_removing_a_file(repo, capsys):
+    (repo / "a.txt").write_text("a")
+    (repo / "b.txt").write_text("b")
+    run("add", "a.txt", "b.txt")
+    run("commit", "-m", "one")
+    (repo / "a.txt").unlink()
+
+    capsys.readouterr()
+    run("status")
+    assert "Deleted:\n    a.txt" in capsys.readouterr().out
+
+    run("add", "a.txt")
+    capsys.readouterr()
+    run("status")
+    out = capsys.readouterr().out
+    assert "Staged:\n    a.txt (deleted)" in out
+    assert "Deleted:" not in out
+
+    run("commit", "-m", "remove a")
+    capsys.readouterr()
+    run("status")
+    assert "Nothing changed" in capsys.readouterr().out
+
+
+def test_renamed_file_is_staged_as_deletion_plus_addition(repo, capsys):
+    (repo / "old.txt").write_text("same")
+    run("add", "old.txt")
+    run("commit", "-m", "one")
+    (repo / "old.txt").rename(repo / "new.txt")
+
+    run("add", "old.txt", "new.txt")
+    capsys.readouterr()
+    run("status")
+    out = capsys.readouterr().out
+    assert "old.txt (deleted)" in out
+    assert "new.txt" in out
+
+    run("commit", "-m", "rename")
+    capsys.readouterr()
+    run("status")
+    assert "Nothing changed" in capsys.readouterr().out

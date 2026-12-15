@@ -121,3 +121,16 @@ def test_get_commit_history_returns_commits_latest_first(tmp_path):
 
     assert history == [second_commit, first_commit]
 
+def test_create_commit_applies_staged_deletion(tmp_path):
+    minigit_dir = init_repo(tmp_path)
+    index_path = minigit_dir / "index.json"
+    index_path.write_text(json.dumps({"a.txt": "ha", "b.txt": "hb"}), encoding="utf-8")
+    create_commit("two files", tmp_path)
+    index_path.write_text(json.dumps({"a.txt": None}), encoding="utf-8")
+    create_commit("remove a", tmp_path)
+    index_path.write_text(json.dumps({"c.txt": "hc"}), encoding="utf-8")
+
+    third = create_commit("add c", tmp_path)
+
+    # the deleted file must not come back from older commits
+    assert third.files == {"b.txt": "hb", "c.txt": "hc"}

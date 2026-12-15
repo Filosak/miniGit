@@ -80,3 +80,13 @@ def test_verify_repo_finds_missing_from_commit(tmp_path):
     report = verify_repo(tmp_path)
     assert report.missing == [obj_hash]
     assert not report.ok
+
+def test_referenced_hashes_ignores_staged_deletion(tmp_path):
+    from minigit.verify import referenced_hashes
+
+    minigit_dir = init_repo(tmp_path)
+    (minigit_dir / "index.json").write_text(
+        json.dumps({"gone.txt": None, "a.txt": "h1"}), encoding="utf-8"
+    )
+
+    assert referenced_hashes(tmp_path) == {"h1"}
